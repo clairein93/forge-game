@@ -98,7 +98,7 @@
       align-items: start;
       padding-top: 10px;
     }
-    .topbar, .item-tabs {
+    .topbar, .item-tabs, .archetype-pill {
       grid-column: 1 / -1;
     }
     .stage-col {
@@ -198,6 +198,17 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
+  }
+  .archetype-pill {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffd9a8;
+    background: rgba(255, 126, 45, 0.1);
+    border: 1px solid rgba(255, 126, 45, 0.24);
+    border-radius: 12px;
+    padding: 7px 12px;
+    margin-top: -2px;
   }
 
   .item-tab {
@@ -1156,6 +1167,7 @@
     <button class="item-tab" data-type="bow" type="button">🏹 활</button>
     <button class="item-tab" data-type="ring" type="button">💍 반지</button>
   </nav>
+  <div class="archetype-pill" id="archetypeBadge">⚖️ 밸런스형 · 기준 확률 · 기본 판매가</div>
 
   <!-- Left / Top Stage Column -->
   <div class="stage-col">
@@ -1339,7 +1351,7 @@
     <div class="tut-slide active" data-step="0">
       <div class="tut-visual">⚒️</div>
       <h3 id="tutModalLabel">망치질로 +20 전설 도전!</h3>
-      <p>검·활·반지 중 마음에 드는 무기를 골라<br />골드로 강화해 보세요. 성공·파괴 확률은 한눈에 보여요.</p>
+      <p>검(밸런스) · 활(성공↑·파괴↓) · 반지(위험↑·판매가 대박!)<br />무기마다 확률과 가격이 달라요.</p>
       <span class="tut-highlight">시작 자금 50,000 G 지급!</span>
     </div>
 
@@ -1751,17 +1763,34 @@
     }
   }
 
+  const TYPE_BALANCE = {
+    sword: { label: "⚖️ 밸런스형 · 기준 확률 · 기본 판매가", sDelta: 0, dMult: 1.0, sellMult: 1.0 },
+    bow:   { label: "🍃 안정형 · 성공 +8%p · 파괴 ↓(×0.6) · 판매가 ×0.8", sDelta: 8, dMult: 0.6, sellMult: 0.8 },
+    ring:  { label: "🔥 대박형 · 성공 -8%p · 파괴 ↑(×1.6) · 판매가 ×1.65", sDelta: -8, dMult: 1.6, sellMult: 1.65 }
+  };
+
+  function getBaseRow(type, level) {
+    const row = TABLE[level];
+    const b = TYPE_BALANCE[type] || TYPE_BALANCE.sword;
+    const sell = Math.max(100, Math.round((row.sell * b.sellMult) / 100) * 100);
+    if (level >= MAX_LEVEL) return { s: 0, d: 0, cost: 0, sell, drop: false };
+    const s = level === 0 ? 100 : Math.min(99, Math.max(5, row.s + b.sDelta));
+    let d = row.d === 0 ? 0 : Math.max(1, Math.round(row.d * b.dMult));
+    if (s + d > 100) d = Math.max(0, 100 - s);
+    return { s, d, cost: row.cost, sell, drop: row.drop };
+  }
+
   function getProbs() {
-    const row = TABLE[state.level];
+    const base = getBaseRow(state.type, state.level);
     if (state.level >= MAX_LEVEL) {
-      return { s: 0, h: 0, d: 0, cost: 0, sell: row.sell, drop: false };
+      return { s: 0, h: 0, d: 0, cost: 0, sell: base.sell, drop: false };
     }
-    let s = row.s + (state.useCharm && state.charms > 0 ? 10 : 0);
+    let s = base.s + (state.useCharm && state.charms > 0 ? 10 : 0);
     if (s > 100) s = 100;
-    let d = state.useProtect && state.protects > 0 ? 0 : row.d;
+    let d = state.useProtect && state.protects > 0 ? 0 : base.d;
     if (s + d > 100) d = 100 - s;
     const h = Math.max(0, 100 - s - d);
-    return { s, h, d, cost: row.cost, sell: row.sell, drop: row.drop };
+    return { s, h, d, cost: base.cost, sell: base.sell, drop: base.drop };
   }
 
   function addLog(kind, badge, text) {
@@ -1882,14 +1911,17 @@
         : `<span>강화하기</span><span class="cost">${fmt(p.cost)} G</span>`;
     }
 
+    const baseRow = getBaseRow(state.type, state.level);
+    const archEl = document.getElementById("archetypeBadge");
+    if (archEl) archEl.textContent = (TYPE_BALANCE[state.type] || TYPE_BALANCE.sword).label;
     protectCount.textContent = fmt(state.protects);
     charmCount.textContent = fmt(state.charms);
-    protectBtn.disabled = state.busy || !state.hasItem || state.protects <= 0 || TABLE[state.level].d === 0;
+    protectBtn.disabled = state.busy || !state.hasItem || state.protects <= 0 || baseRow.d === 0;
     charmBtn.disabled = state.busy || !state.hasItem || state.charms <= 0 || state.level >= MAX_LEVEL;
     if (protectBtn.disabled && state.protects <= 0) state.useProtect = false;
-    if (!state.hasItem || TABLE[state.level].d === 0) state.useProtect = false;
+    if (!state.hasItem || baseRow.d === 0) state.useProtect = false;
     if (!state.hasItem || state.charms <= 0) state.useCharm = false;
-    protectBtn.classList.toggle("active-protect", state.useProtect && state.protects > 0 && state.hasItem && TABLE[state.level].d > 0);
+    protectBtn.classList.toggle("active-protect", state.useProtect && state.protects > 0 && state.hasItem && baseRow.d > 0);
     charmBtn.classList.toggle("active-charm", state.useCharm && state.charms > 0 && state.hasItem);
 
     sellBtn.disabled = state.busy || !state.hasItem || state.level === 0;
@@ -2090,7 +2122,7 @@
       showToast("상점에서 파괴 방지권을 살 수 있어요");
       return;
     }
-    if (TABLE[state.level].d === 0) {
+    if (getBaseRow(state.type, state.level).d === 0) {
       showToast("지금 단계는 파괴 확률이 0%예요");
       return;
     }
@@ -2111,7 +2143,7 @@
 
   sellBtn.addEventListener("click", () => {
     if (state.busy || !state.hasItem || state.level === 0) return;
-    const gain = TABLE[state.level].sell;
+    const gain = getBaseRow(state.type, state.level).sell;
     const soldName = `+${state.level} ${ITEM_NAMES[state.type][state.level]}`;
     state.gold += gain;
     state.level = 0;
