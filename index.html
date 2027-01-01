@@ -2464,7 +2464,10 @@
 
   function playPluck(freq, vol, dur, type, cutoff) {
     const ctx = getBgmCtx();
-    if (!ctx || ctx.state !== "running") return;
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      try { ctx.resume(); } catch {}
+    }
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
@@ -2484,19 +2487,34 @@
     osc.stop(now + dur + 0.03);
   }
 
-  function startBgmLoop() {
-    if (bgmTimer) return;
+  // iOS Safari requires resuming + starting a silent buffer inside touch/click
+  function unlockAudioContext() {
     const ctx = getBgmCtx();
     if (!ctx) return;
     if (ctx.state === "suspended") {
       try { ctx.resume(); } catch {}
     }
+    try {
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {}
+  }
+
+  function startBgmLoop() {
+    unlockAudioContext();
+    if (bgmTimer) return;
+    if (!getBgmCtx()) return;
+    // Play first note immediately on user gesture so feedback is instant
+    playPluck(BGM_MELODY[bgmStep % BGM_MELODY.length] || 293.66, 0.11, 0.56, "triangle", 1900);
     bgmTimer = setInterval(() => {
       if (!bgmOn) return;
       const m = BGM_MELODY[bgmStep % BGM_MELODY.length];
       const b = BGM_BASS[bgmStep % BGM_BASS.length];
-      if (m > 0) playPluck(m, 0.038, 0.56, "triangle", 1600);
-      if (b > 0) playPluck(b, 0.045, 1.05, "sine", 520);
+      if (m > 0) playPluck(m, 0.11, 0.56, "triangle", 1900);
+      if (b > 0) playPluck(b, 0.12, 1.05, "sine", 620);
       bgmStep += 1;
     }, 360);
   }
@@ -2530,12 +2548,19 @@
     });
   }
 
-  // Browser autoplay policy: start BGM gently on first user gesture
+  // iOS Safari autoplay policy: unlock on click/touchend/touchstart/pointerdown
   const unlockBgm = () => {
+    unlockAudioContext();
     if (bgmOn) startBgmLoop();
-    document.removeEventListener("pointerdown", unlockBgm);
-    document.removeEventListener("keydown", unlockBgm);
+    if (audioCtx && audioCtx.state === "running") {
+      document.removeEventListener("touchend", unlockBgm);
+      document.removeEventListener("click", unlockBgm);
+      document.removeEventListener("pointerdown", unlockBgm);
+      document.removeEventListener("keydown", unlockBgm);
+    }
   };
+  document.addEventListener("touchend", unlockBgm, { passive: true });
+  document.addEventListener("click", unlockBgm, { passive: true });
   document.addEventListener("pointerdown", unlockBgm, { passive: true });
   document.addEventListener("keydown", unlockBgm, { passive: true });
   updateBgmUi();
