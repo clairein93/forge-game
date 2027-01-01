@@ -1,0 +1,1862 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>대장간 강화소 - 아이템 강화 확률 시뮬레이터 무료 웹게임</title>
+<meta name="description" content="검·활·반지 3종 무기를 +0부터 +20 전설까지 강화해 보세요! 파괴 방지권, 행운 부적, 원재료 재제작, 판매가 상승까지 즐길 수 있는 무료 웹 아이템 강화 게임." />
+<meta name="keywords" content="아이템 강화 게임, 강화 시뮬레이터, 대장간 게임, 무기 강화, 무료 웹게임" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="대장간 강화소 - 무료 아이템 강화 게임" />
+<meta property="og:description" content="검·활·반지 +20 전설 도전! 터지면 원재료로 다시 벼리는 손맛 강화 게임." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="대장간 강화소 - 무료 아이템 강화 게임" />
+<meta name="twitter:description" content="검·활·반지 +20 전설 도전! 터지면 원재료로 다시 벼리는 손맛 강화 게임." />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"VideoGame","name":"대장간 강화소","genre":"Simulation","gamePlatform":"Web Browser","inLanguage":"ko","offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}
+</script>
+<style>
+  /*
+    세 가지 후보:
+    1) 야간 대장간 모루 작업대 — 숯불 그을린 어두운 무쇠 바닥(#191513), 붉게 달궈진 주황 불씨(#FF7E2D), 두드린 강철(#D6DCE5)
+    2) 파스텔 아케이드 뽑기 부스 — 민트 크림(#EAF7F2), 캔디 코랄(#FF5C72), 크롬 프레임
+    3) 네온 사이버 유물 연구소 — 딥 슬레이트(#0D1117), 시안 레이저(#3DF5FF)
+
+    선택: 1) 야간 대장간 모루 작업대.
+    '강화하기', '성공/유지/파괴', '터졌다!' 같은 감정은 모루 위에서 달궈진 무기를 망치로 내리치는 긴장감이 핵심이다.
+    배경은 숯과 철의 따뜻한 차콜 톤(#191513)에 은은한 화덕 빛(#FF6A1A)이 깔리고,
+    화면 한가운데 모루와 진화하는 무기 SVG가 주인공이 되며,
+    하단에 정확한 확률 게이지와 묵직한 [강화하기] 망치 버튼, 판매/보조아이템 컨트롤을 직관적으로 배치한다.
+  */
+
+  :root {
+    --bg: #181412;
+    --bg-deep: #110e0d;
+    --surface: #241e1b;
+    --surface-raised: #2f2723;
+    --line: rgba(255, 224, 196, 0.12);
+    --line-strong: rgba(255, 196, 148, 0.24);
+    --text: #f7f0e8;
+    --text-dim: #bbaea2;
+    --ember: #ff7e2d;
+    --ember-hot: #ffb04a;
+    --success: #39d98a;
+    --hold: #e0b354;
+    --danger: #ff5454;
+    --charm: #6ec8ff;
+    --protect: #c495ff;
+    --shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+    --radius: 20px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-t: env(safe-area-inset-top, 0px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    overflow-x: hidden;
+  }
+
+  body {
+    background:
+      radial-gradient(circle at 50% 24%, rgba(255, 114, 38, 0.19) 0%, rgba(255, 114, 38, 0.05) 34%, transparent 62%),
+      radial-gradient(circle at 50% 100%, rgba(168, 56, 20, 0.16) 0%, transparent 50%),
+      linear-gradient(180deg, #1b1614 0%, #14100f 100%);
+    min-height: 100dvh;
+    padding: calc(12px + var(--safe-t)) 14px calc(24px + var(--safe-b));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+  }
+
+  @media (min-width: 820px) {
+    .app {
+      max-width: 920px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      align-items: start;
+      padding-top: 10px;
+    }
+    .topbar, .item-tabs {
+      grid-column: 1 / -1;
+    }
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ctrl-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+  }
+
+  .stage-col, .ctrl-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 2px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: 26px;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    color: var(--text);
+  }
+
+  .brand .best-badge {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ember-hot);
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .gold-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 15px;
+    color: #ffd670;
+    font-variant-numeric: tabular-nums;
+    min-height: 44px;
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+  .gold-pill:active { transform: scale(0.96); }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.muted { opacity: 0.52; }
+
+  /* Item Type Tabs */
+  .item-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .item-tab {
+    min-height: 44px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .item-tab.active {
+    background: linear-gradient(180deg, #3c291e 0%, #2a1d17 100%);
+    color: #fff2e0;
+    border-color: rgba(255, 146, 66, 0.58);
+    box-shadow: 0 0 0 1px rgba(255, 146, 66, 0.18), inset 0 1px 0 rgba(255, 220, 180, 0.15);
+  }
+  .item-tab:active { transform: scale(0.97); }
+
+  /* Forge Stage */
+  .forge-stage {
+    position: relative;
+    border-radius: 26px;
+    background:
+      radial-gradient(circle at 50% 42%, var(--aura-color, rgba(255, 138, 43, 0.18)) 0%, transparent 56%),
+      linear-gradient(180deg, #281e19 0%, #1d1613 62%, #15100e 100%);
+    border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow);
+    padding: 18px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    min-height: 315px;
+    justify-content: space-between;
+  }
+
+  .forge-stage::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 110px;
+    background: linear-gradient(180deg, transparent 0%, rgba(255, 86, 20, 0.12) 100%);
+    pointer-events: none;
+  }
+
+  .spark-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 4;
+  }
+
+  .spark {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ffd166;
+    box-shadow: 0 0 10px currentColor;
+    will-change: transform, opacity;
+  }
+
+  .stage-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 2;
+    gap: 8px;
+  }
+
+  .tier-name {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .level-num {
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: 34px;
+    line-height: 1;
+    color: var(--tier-accent, #ffd28a);
+    text-shadow: 0 2px 14px var(--aura-color, rgba(255, 160, 60, 0.35));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .weapon-title {
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: 22px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .value-tag {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .value-tag small {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .value-tag strong {
+    font-size: 15px;
+    color: #ffd670;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Visual Anvil + Weapon */
+  .anvil-area {
+    position: relative;
+    width: 100%;
+    height: 192px;
+    display: grid;
+    place-items: center;
+    z-index: 2;
+    cursor: pointer;
+  }
+
+  .weapon-wrap {
+    position: relative;
+    width: 164px;
+    height: 164px;
+    display: grid;
+    place-items: center;
+    transition: transform 0.2s cubic-bezier(.22,1,.36,1), filter 0.25s ease;
+    filter: drop-shadow(0 0 18px var(--aura-color, rgba(255, 148, 56, 0.28)));
+    animation: floatWeapon 3s ease-in-out infinite;
+    z-index: 2;
+  }
+
+  @keyframes floatWeapon {
+    0%, 100% { transform: translateY(0px) rotate(-12deg); }
+    50% { transform: translateY(-7px) rotate(-10deg); }
+  }
+
+  .weapon-wrap.striking {
+    animation: none;
+    transform: translateY(4px) scale(0.92) rotate(-14deg);
+  }
+
+  .weapon-wrap.broken {
+    animation: none;
+    opacity: 0.25;
+    transform: scale(0.7) rotate(24deg);
+    filter: grayscale(1);
+  }
+
+  .anvil-svg {
+    position: absolute;
+    bottom: -4px;
+    width: 210px;
+    height: 76px;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .hammer-svg {
+    position: absolute;
+    top: 4px;
+    right: calc(50% - 110px);
+    width: 78px;
+    height: 78px;
+    transform-origin: 85% 85%;
+    transform: rotate(32deg);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .hammer-svg.swing {
+    animation: hammerSwing 0.34s cubic-bezier(.45,.05,.55,.95);
+  }
+
+  @keyframes hammerSwing {
+    0% { opacity: 0; transform: rotate(45deg) scale(0.9); }
+    20% { opacity: 1; transform: rotate(52deg) scale(1); }
+    62% { opacity: 1; transform: rotate(-28deg) scale(1.06); }
+    82% { opacity: 1; transform: rotate(-18deg) scale(1); }
+    100% { opacity: 0; transform: rotate(22deg) scale(0.92); }
+  }
+
+  /* Suspense / Result Banner */
+  .result-banner {
+    min-height: 44px;
+    width: 100%;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-align: center;
+    z-index: 3;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  }
+  .result-banner.success {
+    background: rgba(57, 217, 138, 0.16);
+    border-color: rgba(57, 217, 138, 0.55);
+    color: #9ff5c9;
+  }
+  .result-banner.hold {
+    background: rgba(224, 179, 84, 0.14);
+    border-color: rgba(224, 179, 84, 0.45);
+    color: #f6dc9b;
+  }
+  .result-banner.fail-down {
+    background: rgba(255, 130, 50, 0.15);
+    border-color: rgba(255, 130, 50, 0.48);
+    color: #ffc596;
+  }
+  .result-banner.destroy {
+    background: rgba(255, 84, 84, 0.18);
+    border-color: rgba(255, 84, 84, 0.62);
+    color: #ffb1b1;
+  }
+  .result-banner.suspense {
+    background: rgba(255, 176, 74, 0.18);
+    border-color: rgba(255, 176, 74, 0.65);
+    color: #ffe09c;
+  }
+
+  /* Shake animations */
+  .shake-soft { animation: shakeSoft 0.28s ease; }
+  .shake-hard { animation: shakeHard 0.45s ease; }
+  @keyframes shakeSoft {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+  }
+  @keyframes shakeHard {
+    0%, 100% { transform: translate(0, 0); }
+    15% { transform: translate(-9px, 4px); }
+    30% { transform: translate(9px, -4px); }
+    45% { transform: translate(-7px, -3px); }
+    60% { transform: translate(7px, 4px); }
+    75% { transform: translate(-4px, 2px); }
+    90% { transform: translate(3px, -2px); }
+  }
+
+  .flash-success { animation: flashSucc 0.5s ease; }
+  @keyframes flashSucc {
+    0% { box-shadow: 0 0 0 0 rgba(57, 217, 138, 0.7), var(--shadow); }
+    100% { box-shadow: 0 0 0 18px rgba(57, 217, 138, 0), var(--shadow); }
+  }
+
+  .flash-destroy { animation: flashDest 0.6s ease; }
+  @keyframes flashDest {
+    0% { box-shadow: 0 0 0 0 rgba(255, 84, 84, 0.8), var(--shadow); }
+    100% { box-shadow: 0 0 0 22px rgba(255, 84, 84, 0), var(--shadow); }
+  }
+
+  /* Control Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .prob-labels {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .prob-s { color: var(--success); }
+  .prob-h { color: var(--hold); }
+  .prob-d { color: var(--danger); }
+
+  .prob-bar {
+    width: 100%;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--bg-deep);
+    overflow: hidden;
+    display: flex;
+    border: 1px solid var(--line);
+  }
+  .prob-seg {
+    height: 100%;
+    transition: width 0.28s ease;
+  }
+  .prob-seg.s { background: linear-gradient(90deg, #27b874, #4ce69e); }
+  .prob-seg.h { background: linear-gradient(90deg, #c9942d, #f0c966); }
+  .prob-seg.d { background: linear-gradient(90deg, #d93838, #ff6b6b); }
+
+  /* Buff Toggles */
+  .buff-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .buff-btn {
+    min-height: 48px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--bg-deep);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .buff-btn:active { transform: scale(0.97); }
+  .buff-btn .count {
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+  }
+  .buff-btn.active-protect {
+    border-color: rgba(196, 149, 255, 0.72);
+    background: rgba(196, 149, 255, 0.15);
+    color: #efe2ff;
+  }
+  .buff-btn.active-charm {
+    border-color: rgba(110, 200, 255, 0.72);
+    background: rgba(110, 200, 255, 0.14);
+    color: #ddf3ff;
+  }
+  .buff-btn:disabled {
+    opacity: 0.42;
+    cursor: default;
+  }
+
+  /* Main Enhance Button */
+  .enhance-btn {
+    width: 100%;
+    min-height: 58px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ff993b 0%, #e45c17 100%);
+    color: #1f1005;
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(228, 92, 23, 0.36), inset 0 2px 0 rgba(255, 236, 198, 0.55);
+    transition: transform 0.1s ease, filter 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .enhance-btn .cost {
+    font-family: "Pretendard", sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(24, 14, 8, 0.24);
+    color: #241004;
+    font-variant-numeric: tabular-nums;
+  }
+  .enhance-btn:active { transform: translateY(2px) scale(0.98); filter: brightness(0.96); }
+  .enhance-btn:disabled {
+    background: #3d332d;
+    color: #a99d93;
+    box-shadow: none;
+    cursor: default;
+  }
+  .enhance-btn:disabled .cost {
+    background: rgba(0, 0, 0, 0.2);
+    color: #a99d93;
+  }
+
+  /* Secondary Row */
+  .sub-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .sub-btn {
+    min-height: 46px;
+    border-radius: 13px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-raised);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .sub-btn:active { transform: scale(0.97); }
+  .sub-btn.sell {
+    border-color: rgba(255, 214, 112, 0.45);
+    color: #ffe08a;
+  }
+  .sub-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Shop Drawer */
+  .shop-drawer {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .shop-drawer.open { display: flex; }
+
+  .shop-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--bg-deep);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .shop-item-info strong {
+    display: block;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .shop-item-info span {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .buy-btn {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 11px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-raised);
+    color: #ffd670;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .buy-btn:active { transform: scale(0.96); }
+  .buy-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Raw Materials Bar */
+  .mat-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .mat-chip {
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--bg-deep);
+    color: var(--text-dim);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+  .mat-chip strong { color: var(--text); font-size: 13px; }
+  .mat-chip.active {
+    border-color: rgba(255, 146, 66, 0.48);
+    color: #ffe2c4;
+  }
+  .mat-chip:active { transform: scale(0.96); }
+
+  .empty-anvil-msg {
+    position: absolute;
+    z-index: 3;
+    top: 34%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    width: 86%;
+  }
+  .empty-anvil-msg .broken-icon {
+    font-size: 38px;
+    display: block;
+    margin-bottom: 6px;
+    opacity: 0.85;
+  }
+  .empty-anvil-msg strong {
+    display: block;
+    font-family: "Do Hyeon", "Pretendard", sans-serif;
+    font-size: 20px;
+    color: #f3e4d4;
+  }
+  .empty-anvil-msg span {
+    display: block;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .enhance-btn.craft-mode {
+    background: linear-gradient(180deg, #56b9ff 0%, #2478d6 100%);
+    color: #07192d;
+    box-shadow: 0 8px 22px rgba(36, 120, 214, 0.34), inset 0 2px 0 rgba(214, 240, 255, 0.55);
+  }
+  .enhance-btn.buy-mode {
+    background: linear-gradient(180deg, #ffd166 0%, #d9941e 100%);
+    color: #241502;
+    box-shadow: 0 8px 22px rgba(217, 148, 30, 0.34), inset 0 2px 0 rgba(255, 244, 204, 0.55);
+  }
+
+  /* Stats & Log */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    text-align: center;
+  }
+  .stat-cell {
+    background: var(--bg-deep);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 4px;
+  }
+  .stat-cell span {
+    display: block;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .stat-cell strong {
+    display: block;
+    margin-top: 2px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 168px;
+    overflow-y: auto;
+  }
+  .log-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.22);
+    color: var(--text-dim);
+  }
+  .log-row b { font-weight: 700; }
+  .log-row.s b { color: var(--success); }
+  .log-row.h b { color: var(--hold); }
+  .log-row.f b { color: #ff9f5a; }
+  .log-row.d b { color: var(--danger); }
+  .log-row.sell b { color: #ffd670; }
+  .log-empty {
+    font-size: 13px;
+    color: var(--text-dim);
+    text-align: center;
+    padding: 12px 0;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(26px + var(--safe-b));
+    transform: translateX(-50%) translateY(16px);
+    background: #2f2622;
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+    z-index: 40;
+    white-space: nowrap;
+    box-shadow: var(--shadow);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <h1>대장간 강화소</h1>
+      <span class="best-badge" id="bestBadge">최고 +0</span>
+    </div>
+    <div class="top-actions">
+      <button class="gold-pill" id="goldBtn" type="button" title="상점 열기">
+        <span aria-hidden="true">🪙</span>
+        <span id="goldVal">50,000 G</span>
+      </button>
+      <button class="icon-btn" id="soundBtn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    </div>
+  </header>
+
+  <!-- Item Type Switcher -->
+  <nav class="item-tabs" aria-label="무기 종류">
+    <button class="item-tab active" data-type="sword" type="button">⚔️ 검</button>
+    <button class="item-tab" data-type="bow" type="button">🏹 활</button>
+    <button class="item-tab" data-type="ring" type="button">💍 반지</button>
+  </nav>
+
+  <!-- Left / Top Stage Column -->
+  <div class="stage-col">
+    <section class="forge-stage" id="forgeStage">
+      <div class="spark-layer" id="sparkLayer"></div>
+
+      <div class="stage-header">
+        <div class="tier-name">
+          <span class="level-num" id="levelNum">+0</span>
+          <span class="weapon-title" id="weaponTitle">수련용 목검</span>
+        </div>
+        <div class="value-tag">
+          <small>현재 판매가</small>
+          <strong id="sellVal">1,000 G</strong>
+        </div>
+      </div>
+
+      <div class="anvil-area" id="anvilTap" role="button" tabindex="0" aria-label="탭해서 강화하기">
+        <div class="weapon-wrap" id="weaponWrap">
+          <svg id="weaponSvg" viewBox="0 0 120 120" width="144" height="144" aria-hidden="true"></svg>
+        </div>
+        <div class="empty-anvil-msg" id="emptyAnvilMsg" style="display:none">
+          <span class="broken-icon" aria-hidden="true">💥</span>
+          <strong id="emptyAnvilTitle">모루가 비어 있어요</strong>
+          <span id="emptyAnvilSub">원재료 2개로 새 무기를 벼려 보세요</span>
+        </div>
+
+        <!-- Hammer Animation SVG -->
+        <svg class="hammer-svg" id="hammerSvg" viewBox="0 0 80 80" aria-hidden="true">
+          <rect x="36" y="34" width="10" height="40" rx="4" fill="#9c6b43" transform="rotate(-30 41 54)" />
+          <path d="M16 14 L52 4 L60 28 L24 38 Z" fill="#8b95a5" stroke="#dce3ec" stroke-width="2" stroke-linejoin="round" />
+          <path d="M18 16 L30 12 L37 33 L25 36 Z" fill="#b4becb" />
+        </svg>
+
+        <!-- Anvil Base SVG -->
+        <svg class="anvil-svg" viewBox="0 0 220 80" aria-hidden="true">
+          <ellipse cx="110" cy="70" rx="84" ry="8" fill="rgba(0,0,0,0.42)" />
+          <path d="M22 26 L70 26 L70 18 L186 18 L208 26 L176 38 L142 38 L152 64 L168 68 L58 68 L74 64 L82 38 L44 38 Z" fill="#2c292b" stroke="#4d484b" stroke-width="1.5" />
+          <path d="M70 18 L186 18 L204 25 L66 25 Z" fill="#4f4b50" />
+          <path d="M84 39 L140 39" stroke="#ff7e2d" stroke-opacity="0.3" stroke-width="2" />
+        </svg>
+      </div>
+
+      <div class="result-banner" id="resultBanner">
+        모루나 아래 버튼을 눌러 첫 망치질을 해 보세요!
+      </div>
+    </section>
+  </div>
+
+  <!-- Right / Bottom Control Column -->
+  <div class="ctrl-col">
+    <section class="panel">
+      <div class="prob-labels">
+        <span class="prob-s" id="probSuccessTxt">성공 100%</span>
+        <span class="prob-h" id="probHoldTxt">유지 0%</span>
+        <span class="prob-d" id="probDestroyTxt">파괴 0%</span>
+      </div>
+      <div class="prob-bar" aria-label="강화 확률 막대">
+        <div class="prob-seg s" id="barS" style="width:100%"></div>
+        <div class="prob-seg h" id="barH" style="width:0%"></div>
+        <div class="prob-seg d" id="barD" style="width:0%"></div>
+      </div>
+
+      <div class="mat-strip" aria-label="보유 원재료 (탭하면 1개 구매)">
+        <button class="mat-chip" id="matChipSword" data-mat="sword" type="button">
+          <span aria-hidden="true">🪨</span>철광석 <strong id="matCountSword">2</strong>
+        </button>
+        <button class="mat-chip" id="matChipBow" data-mat="bow" type="button">
+          <span aria-hidden="true">🪵</span>목재 <strong id="matCountBow">2</strong>
+        </button>
+        <button class="mat-chip" id="matChipRing" data-mat="ring" type="button">
+          <span aria-hidden="true">💎</span>원석 <strong id="matCountRing">2</strong>
+        </button>
+      </div>
+
+      <div class="buff-row">
+        <button class="buff-btn" id="protectBtn" type="button">
+          <span>🛡️ 파괴 방지권</span>
+          <span class="count" id="protectCount">3</span>
+        </button>
+        <button class="buff-btn" id="charmBtn" type="button">
+          <span>🍀 행운 부적 +10%</span>
+          <span class="count" id="charmCount">2</span>
+        </button>
+      </div>
+
+      <button class="enhance-btn" id="enhanceBtn" type="button">
+        <span>강화하기</span>
+        <span class="cost" id="costVal">500 G</span>
+      </button>
+
+      <div class="sub-actions">
+        <button class="sub-btn sell" id="sellBtn" type="button">💰 판매하기</button>
+        <button class="sub-btn" id="shopToggleBtn" type="button">🛒 대장간 상점</button>
+      </div>
+
+      <button class="sub-btn" id="shareBonusBtn" type="button" style="width:100%; border-color: rgba(110, 200, 255, 0.45); color: #cdeeff;">
+        📤 내 기록 공유하고 +3,000 G 받기
+      </button>
+
+      <div id="shareBox" style="display:none; background: var(--bg-deep); border: 1px solid rgba(110, 200, 255, 0.4); border-radius: 12px; padding: 10px 12px;">
+        <div style="font-size: 11px; color: #9ad8ff; margin-bottom: 4px;">아래 문구를 길게 눌러 복사해서 공유해 보세요!</div>
+        <div id="shareTextOut" style="font-size: 13px; color: var(--text); line-height: 1.45; user-select: text; -webkit-user-select: text; word-break: keep-all;"></div>
+      </div>
+
+      <div class="shop-drawer" id="shopDrawer">
+        <div class="shop-item">
+          <div class="shop-item-info">
+            <strong>🪨 철광석 1개 (검 제작 재료)</strong>
+            <span>새 검 1자루를 벼릴 때 2개 필요해요</span>
+          </div>
+          <button class="buy-btn" id="buyMatSwordBtn" type="button">1,500 G</button>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-info">
+            <strong>🪵 튼튼한 목재 1개 (활 제작 재료)</strong>
+            <span>새 활 1개를 벼릴 때 2개 필요해요</span>
+          </div>
+          <button class="buy-btn" id="buyMatBowBtn" type="button">1,500 G</button>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-info">
+            <strong>💎 마력 원석 1개 (반지 제작 재료)</strong>
+            <span>새 반지 1개를 벼릴 때 2개 필요해요</span>
+          </div>
+          <button class="buy-btn" id="buyMatRingBtn" type="button">2,000 G</button>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-info">
+            <strong>🛡️ 파괴 방지권 1장</strong>
+            <span>파괴 확률을 0%로 막아줘요 (실패 시 유지/하락만)</span>
+          </div>
+          <button class="buy-btn" id="buyProtectBtn" type="button">12,000 G</button>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-info">
+            <strong>🍀 행운의 부적 1장</strong>
+            <span>이번 강화 성공 확률 +10%p</span>
+          </div>
+          <button class="buy-btn" id="buyCharmBtn" type="button">6,000 G</button>
+        </div>
+        <div class="shop-item">
+          <div class="shop-item-info">
+            <strong>⚒️ 대장간 일일 알바</strong>
+            <span>골드가 떨어졌을 때 5,000 G 즉시 지원</span>
+          </div>
+          <button class="buy-btn" id="earnBtn" type="button">+5,000 G</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="stats-grid">
+        <div class="stat-cell"><span>시도</span><strong id="statTries">0</strong></div>
+        <div class="stat-cell"><span>성공</span><strong id="statSuccess" style="color:var(--success)">0</strong></div>
+        <div class="stat-cell"><span>파괴</span><strong id="statDestroy" style="color:var(--danger)">0</strong></div>
+        <div class="stat-cell"><span>최고</span><strong id="statBest" style="color:var(--ember-hot)">+0</strong></div>
+      </div>
+      <div class="log-list" id="logList">
+        <div class="log-empty">아직 강화 기록이 없어요.</div>
+      </div>
+    </section>
+  </div>
+  <!-- 추후 애드센스 / 카카오 애드핏 / 후원 링크 영역 -->
+  <footer style="grid-column: 1 / -1; text-align:center; padding: 14px 8px 4px; font-size:12px; color:#9e9287;">
+    대장간 강화소 · 무료 웹게임 · Made by Claire In
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const MAX_LEVEL = 20;
+
+  // 확률 테이블: [성공, 유지/하락(파괴제외), 파괴, 비용, 판매가, 하락여부]
+  // 합계는 항상 100
+  const TABLE = [
+    { s: 100, d: 0,  cost: 500,     sell: 1000,      drop: false }, // 0 -> 1
+    { s: 95,  d: 0,  cost: 700,     sell: 1800,      drop: false }, // 1 -> 2
+    { s: 90,  d: 0,  cost: 1000,    sell: 3000,      drop: false }, // 2 -> 3
+    { s: 82,  d: 0,  cost: 1500,    sell: 4800,      drop: false }, // 3 -> 4
+    { s: 75,  d: 0,  cost: 2200,    sell: 7500,      drop: false }, // 4 -> 5
+    { s: 65,  d: 4,  cost: 3200,    sell: 12000,     drop: false }, // 5 -> 6
+    { s: 58,  d: 6,  cost: 4500,    sell: 19000,     drop: true  }, // 6 -> 7
+    { s: 50,  d: 9,  cost: 6200,    sell: 30000,     drop: true  }, // 7 -> 8
+    { s: 44,  d: 12, cost: 8500,    sell: 48000,     drop: true  }, // 8 -> 9
+    { s: 38,  d: 15, cost: 11500,   sell: 78000,     drop: true  }, // 9 -> 10
+    { s: 33,  d: 18, cost: 15000,   sell: 130000,    drop: true  }, // 10 -> 11
+    { s: 28,  d: 21, cost: 20000,   sell: 220000,    drop: true  }, // 11 -> 12
+    { s: 24,  d: 25, cost: 26000,   sell: 380000,    drop: true  }, // 12 -> 13
+    { s: 20,  d: 28, cost: 34000,   sell: 650000,    drop: true  }, // 13 -> 14
+    { s: 17,  d: 32, cost: 45000,   sell: 1150000,   drop: true  }, // 14 -> 15
+    { s: 14,  d: 36, cost: 60000,   sell: 2100000,   drop: true  }, // 15 -> 16
+    { s: 12,  d: 40, cost: 80000,   sell: 3800000,   drop: true  }, // 16 -> 17
+    { s: 10,  d: 44, cost: 110000,  sell: 7000000,   drop: true  }, // 17 -> 18
+    { s: 7,   d: 48, cost: 150000,  sell: 13500000,  drop: true  }, // 18 -> 19
+    { s: 5,   d: 52, cost: 220000,  sell: 30000000,  drop: true  }, // 19 -> 20
+    { s: 0,   d: 0,  cost: 0,       sell: 65000000,  drop: false }, // +20 MAX
+  ];
+
+  const ITEM_NAMES = {
+    sword: [
+      "수련용 목검", "수련용 목검", "철제 단검", "철제 단검", "단련된 장검",
+      "단련된 장검", "기사의 대검", "기사의 대검", "은빛 룬검", "은빛 룬검",
+      "화염의 대검", "화염의 대검", "번개 성검", "번개 성검", "황금 용살검",
+      "황금 용살검", "심연의 마검", "심연의 마검", "천상의 신검", "불멸의 성검", "전설의 태양검"
+    ],
+    bow: [
+      "나무 사냥활", "나무 사냥활", "사냥꾼의 단궁", "사냥꾼의 단궁", "강철 장궁",
+      "강철 장궁", "바람의 활", "바람의 활", "은빛 엘프궁", "은빛 엘프궁",
+      "화염 작열궁", "화염 작열궁", "폭풍의 신궁", "폭풍의 신궁", "황금 봉황궁",
+      "황금 봉황궁", "달빛 그림자궁", "달빛 그림자궁", "성좌의 활", "불멸의 천궁", "태양신 아폴론궁"
+    ],
+    ring: [
+      "구리 반지", "구리 반지", "철제 가락지", "철제 가락지", "청옥 반지",
+      "청옥 반지", "은빛 인장", "은빛 인장", "자수정 서약", "자수정 서약",
+      "루비 화염반지", "루비 화염반지", "번개 사파이어", "번개 사파이어", "황금 용의 인장",
+      "황금 용의 인장", "심연의 흑진주", "심연의 흑진주", "별빛 왕관반지", "영원의 반지", "신화의 태양반지"
+    ]
+  };
+
+  function getTierStyle(lv) {
+    if (lv >= 18) return { color: "#ffdd57", secondary: "#fff6c2", aura: "rgba(255, 210, 60, 0.58)", accent: "#ffe87a" };
+    if (lv >= 15) return { color: "#ff6b6b", secondary: "#ffd166", aura: "rgba(255, 84, 84, 0.5)", accent: "#ff9b8f" };
+    if (lv >= 12) return { color: "#c28bff", secondary: "#f0d9ff", aura: "rgba(182, 114, 255, 0.45)", accent: "#d7b5ff" };
+    if (lv >= 9)  return { color: "#52d1ff", secondary: "#d9f6ff", aura: "rgba(72, 200, 255, 0.42)", accent: "#8ce2ff" };
+    if (lv >= 6)  return { color: "#ff9a3c", secondary: "#ffe0b2", aura: "rgba(255, 138, 43, 0.36)", accent: "#ffc285" };
+    if (lv >= 3)  return { color: "#d1dae5", secondary: "#f5f8fc", aura: "rgba(200, 215, 232, 0.24)", accent: "#e4ecf5" };
+    return { color: "#a9825c", secondary: "#d9ba98", aura: "rgba(190, 140, 92, 0.2)", accent: "#e0c8b0" };
+  }
+
+  function renderWeaponSvg(type, lv) {
+    const st = getTierStyle(lv);
+    const glowRing = lv >= 6 ? `<circle cx="60" cy="60" r="${Math.min(50, 32 + lv * 1.1)}" fill="none" stroke="${st.color}" stroke-opacity="${lv >= 12 ? 0.55 : 0.28}" stroke-width="${lv >= 15 ? 3 : 2}" stroke-dasharray="${lv >= 12 ? '8 5' : 'none'}" />` : "";
+    const stars = lv >= 12 ? `
+      <path d="M22 26 l3 7 7 3 -7 3 -3 7 -3-7 -7-3 7-3z" fill="${st.secondary}" opacity="0.9"/>
+      <path d="M98 84 l2 5 5 2 -5 2 -2 5 -2-5 -5-2 5-2z" fill="${st.secondary}" opacity="0.85"/>
+    ` : (lv >= 9 ? `<circle cx="28" cy="30" r="3" fill="${st.secondary}"/><circle cx="94" cy="40" r="2.5" fill="${st.secondary}"/>` : "");
+
+    if (type === "bow") {
+      return `
+        ${glowRing}${stars}
+        <path d="M40 16 Q98 60 40 104" fill="none" stroke="${st.color}" stroke-width="${lv >= 12 ? 10 : 8}" stroke-linecap="round"/>
+        <path d="M42 20 Q92 60 42 100" fill="none" stroke="${st.secondary}" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/>
+        <line x1="40" y1="16" x2="40" y2="104" stroke="#f0e4d4" stroke-width="2"/>
+        <line x1="22" y1="60" x2="94" y2="60" stroke="#ffe7bd" stroke-width="3.5" stroke-linecap="round"/>
+        <polygon points="106,60 88,52 91,60 88,68" fill="${st.secondary}" stroke="${st.color}" stroke-width="1.5"/>
+        <polygon points="22,60 12,53 16,60 12,67" fill="#ff7e2d"/>
+      `;
+    }
+    if (type === "ring") {
+      const gemSize = lv >= 15 ? 20 : lv >= 9 ? 17 : 14;
+      return `
+        ${glowRing}${stars}
+        <circle cx="60" cy="68" r="30" fill="none" stroke="${st.color}" stroke-width="12"/>
+        <circle cx="60" cy="68" r="30" fill="none" stroke="${st.secondary}" stroke-width="3" stroke-dasharray="30 160" stroke-linecap="round" opacity="0.85"/>
+        <polygon points="60,${38 - gemSize} ${60 + gemSize},38 60,${38 + gemSize * 0.72} ${60 - gemSize},38" fill="${st.secondary}" stroke="${st.color}" stroke-width="2.5"/>
+        <polygon points="60,${38 - gemSize * 0.55} ${60 + gemSize * 0.45},38 60,${38 + gemSize * 0.35} ${60 - gemSize * 0.45},38" fill="${st.color}" opacity="0.55"/>
+      `;
+    }
+    // sword
+    return `
+      ${glowRing}${stars}
+      <g transform="rotate(45 60 60)">
+        <polygon points="60,8 70,28 67,74 53,74 50,28" fill="${st.color}" stroke="${st.secondary}" stroke-width="2"/>
+        <line x1="60" y1="16" x2="60" y2="70" stroke="${st.secondary}" stroke-width="2.5" opacity="0.85"/>
+        ${lv >= 9 ? `<line x1="56" y1="34" x2="64" y2="34" stroke="#fff" stroke-width="2"/><line x1="56" y1="48" x2="64" y2="48" stroke="#fff" stroke-width="2"/>` : ""}
+        <rect x="38" y="72" width="44" height="9" rx="4" fill="#d9a441" stroke="#ffe5a3" stroke-width="1.5"/>
+        <rect x="54" y="81" width="12" height="22" rx="3" fill="#6b4426"/>
+        <circle cx="60" cy="106" r="7" fill="${st.secondary}" stroke="#b88428" stroke-width="2"/>
+      </g>
+    `;
+  }
+
+  const MAT_INFO = {
+    sword: { name: "철광석", emoji: "🪨", price: 1500, need: 2, key: "forge_mat_sword" },
+    bow:   { name: "튼튼한 목재", emoji: "🪵", price: 1500, need: 2, key: "forge_mat_bow" },
+    ring:  { name: "마력 원석", emoji: "💎", price: 2000, need: 2, key: "forge_mat_ring" }
+  };
+
+  // Per-key localStorage helpers
+  const KEYS = {
+    gold: "forge_gold",
+    level: "forge_level",
+    type: "forge_type",
+    best: "forge_best",
+    protects: "forge_protects",
+    charms: "forge_charms",
+    tries: "forge_tries",
+    success: "forge_success",
+    destroy: "forge_destroy",
+    sound: "forge_sound",
+    log: "forge_log",
+    hasItem: "forge_has_item",
+    shareCount: "forge_share_count"
+  };
+
+  function loadNum(k, fallback) {
+    try {
+      const v = localStorage.getItem(k);
+      if (v === null) return fallback;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : fallback;
+    } catch { return fallback; }
+  }
+  function loadStr(k, fallback) {
+    try {
+      const v = localStorage.getItem(k);
+      return v === null ? fallback : v;
+    } catch { return fallback; }
+  }
+  function loadLog() {
+    try {
+      const raw = localStorage.getItem(KEYS.log);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.slice(0, 12) : [];
+    } catch { return []; }
+  }
+  function saveKey(k, val) {
+    try { localStorage.setItem(k, String(val)); } catch {}
+  }
+
+  // State (loaded without overwriting storage!)
+  let state = {
+    gold: loadNum(KEYS.gold, 50000),
+    level: loadNum(KEYS.level, 0),
+    type: loadStr(KEYS.type, "sword"),
+    best: loadNum(KEYS.best, 0),
+    protects: loadNum(KEYS.protects, 3),
+    charms: loadNum(KEYS.charms, 2),
+    tries: loadNum(KEYS.tries, 0),
+    success: loadNum(KEYS.success, 0),
+    destroy: loadNum(KEYS.destroy, 0),
+    sound: loadStr(KEYS.sound, "1") === "1",
+    log: loadLog(),
+    hasItem: loadStr(KEYS.hasItem, "1") === "1",
+    mats: {
+      sword: loadNum(MAT_INFO.sword.key, 2),
+      bow: loadNum(MAT_INFO.bow.key, 2),
+      ring: loadNum(MAT_INFO.ring.key, 2)
+    },
+    useProtect: false,
+    useCharm: false,
+    busy: false,
+    brokenFlash: false
+  };
+  if (!ITEM_NAMES[state.type]) state.type = "sword";
+  if (state.level < 0 || state.level > MAX_LEVEL) state.level = 0;
+
+  // AudioContext safely
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!state.sound) return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      try { audioCtx = new AC(); } catch { return null; }
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playSound(kind) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    try {
+      if (kind === "strike") {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (kind === "success") {
+        [660, 880, 1320].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = i === 2 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(f, now + i * 0.055);
+          g.gain.setValueAtTime(0.16, now + i * 0.055);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.28);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.3);
+        });
+      } else if (kind === "fail") {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.22);
+        g.gain.setValueAtTime(0.12, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.25);
+      } else if (kind === "destroy") {
+        [240, 150, 90].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(f, now + i * 0.04);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.38);
+          g.gain.setValueAtTime(0.14, now + i * 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + i * 0.04); osc.stop(now + 0.42);
+        });
+      } else if (kind === "coin") {
+        [988, 1319].forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, now + i * 0.06);
+          g.gain.setValueAtTime(0.12, now + i * 0.06);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.2);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.22);
+        });
+      }
+    } catch {}
+  }
+
+  // DOM refs
+  const el = (id) => document.getElementById(id);
+  const forgeStage = el("forgeStage");
+  const sparkLayer = el("sparkLayer");
+  const weaponWrap = el("weaponWrap");
+  const weaponSvg = el("weaponSvg");
+  const hammerSvg = el("hammerSvg");
+  const levelNum = el("levelNum");
+  const weaponTitle = el("weaponTitle");
+  const sellVal = el("sellVal");
+  const resultBanner = el("resultBanner");
+  const probSuccessTxt = el("probSuccessTxt");
+  const probHoldTxt = el("probHoldTxt");
+  const probDestroyTxt = el("probDestroyTxt");
+  const barS = el("barS");
+  const barH = el("barH");
+  const barD = el("barD");
+  const protectBtn = el("protectBtn");
+  const charmBtn = el("charmBtn");
+  const protectCount = el("protectCount");
+  const charmCount = el("charmCount");
+  const enhanceBtn = el("enhanceBtn");
+  const costVal = el("costVal");
+  const sellBtn = el("sellBtn");
+  const shopToggleBtn = el("shopToggleBtn");
+  const shopDrawer = el("shopDrawer");
+  const buyProtectBtn = el("buyProtectBtn");
+  const buyCharmBtn = el("buyCharmBtn");
+  const earnBtn = el("earnBtn");
+  const goldVal = el("goldVal");
+  const bestBadge = el("bestBadge");
+  const soundBtn = el("soundBtn");
+  const statTries = el("statTries");
+  const statSuccess = el("statSuccess");
+  const statDestroy = el("statDestroy");
+  const statBest = el("statBest");
+  const logList = el("logList");
+  const toastEl = el("toast");
+  const emptyAnvilMsg = el("emptyAnvilMsg");
+  const emptyAnvilTitle = el("emptyAnvilTitle");
+  const emptyAnvilSub = el("emptyAnvilSub");
+  const matCountSword = el("matCountSword");
+  const matCountBow = el("matCountBow");
+  const matCountRing = el("matCountRing");
+  const matChipSword = el("matChipSword");
+  const matChipBow = el("matChipBow");
+  const matChipRing = el("matChipRing");
+  const buyMatSwordBtn = el("buyMatSwordBtn");
+  const buyMatBowBtn = el("buyMatBowBtn");
+  const buyMatRingBtn = el("buyMatRingBtn");
+  const shareBonusBtn = el("shareBonusBtn");
+  const shareBox = el("shareBox");
+  const shareTextOut = el("shareTextOut");
+
+  const fmt = (n) => n.toLocaleString("ko-KR");
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  function spawnSparks(color, count) {
+    const rect = forgeStage.getBoundingClientRect();
+    const cx = rect.width * 0.5;
+    const cy = rect.height * 0.48;
+    for (let i = 0; i < count; i++) {
+      const s = document.createElement("span");
+      s.className = "spark";
+      s.style.left = cx + "px";
+      s.style.top = cy + "px";
+      s.style.background = color;
+      s.style.color = color;
+      sparkLayer.appendChild(s);
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const dist = 48 + Math.random() * 115;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist - 20;
+      const dur = 360 + Math.random() * 280;
+      if (s.animate) {
+        const anim = s.animate([
+          { transform: "translate(0, 0) scale(1.1)", opacity: 1 },
+          { transform: `translate(${dx}px, ${dy + 34}px) scale(0.2)`, opacity: 0 }
+        ], { duration: dur, easing: "cubic-bezier(.16,.84,.44,1)" });
+        anim.onfinish = () => s.remove();
+      } else {
+        setTimeout(() => s.remove(), 350);
+      }
+    }
+  }
+
+  function getProbs() {
+    const row = TABLE[state.level];
+    if (state.level >= MAX_LEVEL) {
+      return { s: 0, h: 0, d: 0, cost: 0, sell: row.sell, drop: false };
+    }
+    let s = row.s + (state.useCharm && state.charms > 0 ? 10 : 0);
+    if (s > 100) s = 100;
+    let d = state.useProtect && state.protects > 0 ? 0 : row.d;
+    if (s + d > 100) d = 100 - s;
+    const h = Math.max(0, 100 - s - d);
+    return { s, h, d, cost: row.cost, sell: row.sell, drop: row.drop };
+  }
+
+  function addLog(kind, badge, text) {
+    state.log.unshift({ kind, badge, text });
+    if (state.log.length > 12) state.log = state.log.slice(0, 12);
+    saveKey(KEYS.log, JSON.stringify(state.log));
+  }
+
+  function renderLog() {
+    if (!state.log.length) {
+      logList.innerHTML = `<div class="log-empty">아직 강화 기록이 없어요.</div>`;
+      return;
+    }
+    logList.innerHTML = state.log.map((item) => `
+      <div class="log-row ${item.kind}">
+        <span>${item.text}</span>
+        <b>${item.badge}</b>
+      </div>
+    `).join("");
+  }
+
+  function render() {
+    const p = getProbs();
+    const st = getTierStyle(state.level);
+    forgeStage.style.setProperty("--aura-color", st.aura);
+    forgeStage.style.setProperty("--tier-accent", st.accent);
+
+    levelNum.textContent = state.hasItem ? `+${state.level}` : "—";
+    weaponTitle.textContent = state.hasItem
+      ? (ITEM_NAMES[state.type][state.level] || ITEM_NAMES[state.type][0])
+      : "빈 모루";
+    sellVal.textContent = state.hasItem ? `${fmt(p.sell)} G` : "0 G";
+    weaponSvg.innerHTML = renderWeaponSvg(state.type, state.level);
+
+    if (state.hasItem) {
+      weaponWrap.style.display = "grid";
+      emptyAnvilMsg.style.display = "none";
+    } else {
+      weaponWrap.style.display = "none";
+      emptyAnvilMsg.style.display = "block";
+      const m = MAT_INFO[state.type];
+      const have = state.mats[state.type];
+      emptyAnvilTitle.textContent = "모루가 비어 있어요";
+      emptyAnvilSub.textContent = have >= m.need
+        ? `${m.emoji} ${m.name} ${m.need}개로 새 ${ITEM_NAMES[state.type][0]}을(를) 벼릴 수 있어요`
+        : `${m.emoji} ${m.name}이(가) ${m.need - have}개 더 필요해요 (${fmt(m.price * (m.need - have))} G)`;
+    }
+
+    if (state.brokenFlash) weaponWrap.classList.add("broken");
+    else weaponWrap.classList.remove("broken");
+
+    matCountSword.textContent = fmt(state.mats.sword);
+    matCountBow.textContent = fmt(state.mats.bow);
+    matCountRing.textContent = fmt(state.mats.ring);
+    matChipSword.classList.toggle("active", state.type === "sword");
+    matChipBow.classList.toggle("active", state.type === "bow");
+    matChipRing.classList.toggle("active", state.type === "ring");
+
+    goldVal.textContent = `${fmt(state.gold)} G`;
+    bestBadge.textContent = `최고 +${state.best}`;
+    soundBtn.textContent = state.sound ? "🔊" : "🔇";
+    soundBtn.classList.toggle("muted", !state.sound);
+
+    statTries.textContent = fmt(state.tries);
+    statSuccess.textContent = fmt(state.success);
+    statDestroy.textContent = fmt(state.destroy);
+    statBest.textContent = `+${state.best}`;
+
+    document.querySelectorAll(".item-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.type === state.type);
+    });
+
+    enhanceBtn.classList.remove("craft-mode", "buy-mode");
+
+    if (!state.hasItem) {
+      const m = MAT_INFO[state.type];
+      const have = state.mats[state.type];
+      const shortage = Math.max(0, m.need - have);
+      probSuccessTxt.textContent = "제작 대기 중";
+      probHoldTxt.textContent = `${m.emoji} ${m.name} ${have}/${m.need}`;
+      probDestroyTxt.textContent = "";
+      barS.style.width = "0%";
+      barH.style.width = `${Math.min(100, (have / m.need) * 100)}%`;
+      barD.style.width = "0%";
+
+      if (shortage === 0) {
+        enhanceBtn.disabled = state.busy;
+        enhanceBtn.classList.add("craft-mode");
+        enhanceBtn.innerHTML = `<span>🔥 새 무기 벼리기</span><span class="cost">${m.emoji} ${m.need}개</span>`;
+      } else {
+        const buyCost = shortage * m.price;
+        enhanceBtn.disabled = state.busy || state.gold < buyCost;
+        enhanceBtn.classList.add("buy-mode");
+        enhanceBtn.innerHTML = state.gold < buyCost
+          ? `<span>골드 부족 (알바하기)</span><span class="cost">${fmt(buyCost)} G</span>`
+          : `<span>${m.emoji} 재료 ${shortage}개 사고 벼리기</span><span class="cost">${fmt(buyCost)} G</span>`;
+      }
+    } else if (state.level >= MAX_LEVEL) {
+      probSuccessTxt.textContent = "최고 강화 달성!";
+      probHoldTxt.textContent = "";
+      probDestroyTxt.textContent = "";
+      barS.style.width = "100%";
+      barH.style.width = "0%";
+      barD.style.width = "0%";
+      enhanceBtn.disabled = true;
+      enhanceBtn.innerHTML = `<span>전설 완성!</span><span class="cost">판매해 보세요</span>`;
+    } else {
+      probSuccessTxt.textContent = `성공 ${p.s}%`;
+      probHoldTxt.textContent = `${p.drop ? "하락(-1)" : "유지"} ${p.h}%`;
+      probDestroyTxt.textContent = `파괴 ${p.d}%`;
+      barS.style.width = `${p.s}%`;
+      barH.style.width = `${p.h}%`;
+      barD.style.width = `${p.d}%`;
+
+      enhanceBtn.disabled = state.busy || state.gold < p.cost;
+      enhanceBtn.innerHTML = state.gold < p.cost
+        ? `<span>골드 부족</span><span class="cost">${fmt(p.cost)} G</span>`
+        : `<span>강화하기</span><span class="cost">${fmt(p.cost)} G</span>`;
+    }
+
+    protectCount.textContent = fmt(state.protects);
+    charmCount.textContent = fmt(state.charms);
+    protectBtn.disabled = state.busy || !state.hasItem || state.protects <= 0 || TABLE[state.level].d === 0;
+    charmBtn.disabled = state.busy || !state.hasItem || state.charms <= 0 || state.level >= MAX_LEVEL;
+    if (protectBtn.disabled && state.protects <= 0) state.useProtect = false;
+    if (!state.hasItem || TABLE[state.level].d === 0) state.useProtect = false;
+    if (!state.hasItem || state.charms <= 0) state.useCharm = false;
+    protectBtn.classList.toggle("active-protect", state.useProtect && state.protects > 0 && state.hasItem && TABLE[state.level].d > 0);
+    charmBtn.classList.toggle("active-charm", state.useCharm && state.charms > 0 && state.hasItem);
+
+    sellBtn.disabled = state.busy || !state.hasItem || state.level === 0;
+    buyMatSwordBtn.disabled = state.gold < MAT_INFO.sword.price;
+    buyMatBowBtn.disabled = state.gold < MAT_INFO.bow.price;
+    buyMatRingBtn.disabled = state.gold < MAT_INFO.ring.price;
+    buyProtectBtn.disabled = state.gold < 12000;
+    buyCharmBtn.disabled = state.gold < 6000;
+
+    renderLog();
+  }
+
+  function triggerStageAnim(cls) {
+    forgeStage.classList.remove("shake-soft", "shake-hard", "flash-success", "flash-destroy");
+    void forgeStage.offsetWidth;
+    forgeStage.classList.add(cls);
+  }
+
+  function setBanner(cls, text) {
+    resultBanner.className = "result-banner" + (cls ? " " + cls : "");
+    resultBanner.textContent = text;
+  }
+
+  function buyMaterial(type, qty = 1) {
+    const m = MAT_INFO[type];
+    const cost = m.price * qty;
+    if (state.gold < cost) {
+      shopDrawer.classList.add("open");
+      showToast("골드가 부족해요! 상점에서 알바를 해 보세요");
+      return false;
+    }
+    state.gold -= cost;
+    state.mats[type] += qty;
+    saveKey(KEYS.gold, state.gold);
+    saveKey(m.key, state.mats[type]);
+    playSound("coin");
+    showToast(`${m.emoji} ${m.name} ${qty}개 구매 완료!`);
+    render();
+    return true;
+  }
+
+  function craftNewItem() {
+    const m = MAT_INFO[state.type];
+    const have = state.mats[state.type];
+    if (have < m.need) {
+      const shortage = m.need - have;
+      if (!buyMaterial(state.type, shortage)) return;
+    }
+    state.mats[state.type] -= m.need;
+    state.hasItem = true;
+    state.level = 0;
+    state.useProtect = false;
+    saveKey(m.key, state.mats[state.type]);
+    saveKey(KEYS.hasItem, "1");
+    saveKey(KEYS.level, 0);
+    playSound("success");
+    spawnSparks("#ffb04a", 18);
+    setBanner("success", `새 ${ITEM_NAMES[state.type][0]} 완성! (${m.emoji} ${m.name} ${m.need}개 사용)`);
+    addLog("s", "제작", `${ITEM_NAMES[state.type][0]} 새로 벼림`);
+    showToast(`새 ${ITEM_NAMES[state.type][0]}이(가) 모루에 올라왔어요!`);
+    render();
+  }
+
+  function doEnhance() {
+    if (state.busy) return;
+    if (!state.hasItem) {
+      craftNewItem();
+      return;
+    }
+    if (state.level >= MAX_LEVEL) return;
+    const p = getProbs();
+    if (state.gold < p.cost) {
+      showToast("골드가 부족해요! 상점에서 알바를 눌러 보세요");
+      shopDrawer.classList.add("open");
+      return;
+    }
+
+    state.busy = true;
+    const prevLv = state.level;
+    const usedProtect = state.useProtect && state.protects > 0 && TABLE[prevLv].d > 0;
+    const usedCharm = state.useCharm && state.charms > 0;
+
+    state.gold -= p.cost;
+    state.tries += 1;
+    saveKey(KEYS.gold, state.gold);
+    saveKey(KEYS.tries, state.tries);
+
+    if (usedProtect) {
+      state.protects -= 1;
+      state.useProtect = false;
+      saveKey(KEYS.protects, state.protects);
+    }
+    if (usedCharm) {
+      state.charms -= 1;
+      state.useCharm = false;
+      saveKey(KEYS.charms, state.charms);
+    }
+
+    render();
+
+    // Hammer animation + suspense
+    hammerSvg.classList.remove("swing");
+    void hammerSvg.offsetWidth;
+    hammerSvg.classList.add("swing");
+    weaponWrap.classList.add("striking");
+
+    const suspenseMs = p.d >= 15 ? 480 : 250;
+    setBanner("suspense", p.d >= 15 ? "깡...! 숨 참고 결과 기다리는 중..." : "망치질 중...");
+    playSound("strike");
+
+    setTimeout(() => {
+      weaponWrap.classList.remove("striking");
+      const roll = Math.random() * 100;
+      const itemLabel = ITEM_NAMES[state.type][prevLv];
+
+      if (roll < p.s) {
+        // SUCCESS
+        state.level += 1;
+        state.success += 1;
+        if (state.level > state.best) {
+          state.best = state.level;
+          saveKey(KEYS.best, state.best);
+        }
+        saveKey(KEYS.level, state.level);
+        saveKey(KEYS.success, state.success);
+
+        const nextName = ITEM_NAMES[state.type][state.level];
+        playSound("success");
+        triggerStageAnim("flash-success");
+        spawnSparks(getTierStyle(state.level).secondary, state.level >= 12 ? 26 : 16);
+        setBanner("success", `성공! +${prevLv} → +${state.level} ${nextName}`);
+        addLog("s", "성공", `+${prevLv} → +${state.level} ${nextName}`);
+      } else if (roll < p.s + p.d) {
+        // DESTROY -> item is GONE! Must craft from raw materials again
+        state.destroy += 1;
+        state.level = 0;
+        state.brokenFlash = true;
+        saveKey(KEYS.destroy, state.destroy);
+        saveKey(KEYS.level, 0);
+        saveKey(KEYS.hasItem, "0");
+
+        playSound("destroy");
+        triggerStageAnim("shake-hard");
+        forgeStage.classList.add("flash-destroy");
+        spawnSparks("#ff5454", 28);
+        setBanner("destroy", `파괴! +${prevLv} ${itemLabel}이(가) 산산조각 나서 사라졌어요...`);
+        addLog("d", "파괴", `+${prevLv} ${itemLabel} 소멸 (재제작 필요)`);
+
+        setTimeout(() => {
+          state.brokenFlash = false;
+          state.hasItem = false;
+          render();
+        }, 560);
+      } else {
+        // HOLD or DROP -1
+        playSound("fail");
+        if (p.drop && state.level > 0) {
+          state.level -= 1;
+          saveKey(KEYS.level, state.level);
+          triggerStageAnim("shake-soft");
+          spawnSparks("#ff9a3c", 10);
+          setBanner("fail-down", `실패! 단계가 하락해 +${state.level}이(가) 됐어요.${usedProtect ? " (파괴는 막았어요!)" : ""}`);
+          addLog("f", "하락", `+${prevLv} → +${state.level} ${ITEM_NAMES[state.type][state.level]}`);
+        } else {
+          triggerStageAnim("shake-soft");
+          spawnSparks("#e0b354", 8);
+          setBanner("hold", `실패했지만 +${state.level} 그대로 유지됐어요.${usedProtect ? " (파괴 방지 발동!)" : ""}`);
+          addLog("h", "유지", `+${prevLv} ${itemLabel} 유지`);
+        }
+      }
+
+      state.busy = false;
+      render();
+    }, suspenseMs);
+  }
+
+  // Events
+  enhanceBtn.addEventListener("click", doEnhance);
+  el("anvilTap").addEventListener("click", doEnhance);
+  el("anvilTap").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); doEnhance(); }
+  });
+
+  document.querySelectorAll(".item-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.busy || btn.dataset.type === state.type) return;
+      state.type = btn.dataset.type;
+      saveKey(KEYS.type, state.type);
+      setBanner("", `${ITEM_NAMES[state.type][state.level]} 모루에 올렸어요!`);
+      render();
+    });
+  });
+
+  protectBtn.addEventListener("click", () => {
+    if (state.busy) return;
+    if (state.protects <= 0) {
+      shopDrawer.classList.add("open");
+      showToast("상점에서 파괴 방지권을 살 수 있어요");
+      return;
+    }
+    if (TABLE[state.level].d === 0) {
+      showToast("지금 단계는 파괴 확률이 0%예요");
+      return;
+    }
+    state.useProtect = !state.useProtect;
+    render();
+  });
+
+  charmBtn.addEventListener("click", () => {
+    if (state.busy) return;
+    if (state.charms <= 0) {
+      shopDrawer.classList.add("open");
+      showToast("상점에서 행운 부적을 살 수 있어요");
+      return;
+    }
+    state.useCharm = !state.useCharm;
+    render();
+  });
+
+  sellBtn.addEventListener("click", () => {
+    if (state.busy || !state.hasItem || state.level === 0) return;
+    const gain = TABLE[state.level].sell;
+    const soldName = `+${state.level} ${ITEM_NAMES[state.type][state.level]}`;
+    state.gold += gain;
+    state.level = 0;
+    state.hasItem = false;
+    state.useProtect = false;
+    saveKey(KEYS.gold, state.gold);
+    saveKey(KEYS.level, 0);
+    saveKey(KEYS.hasItem, "0");
+    playSound("coin");
+    spawnSparks("#ffd670", 14);
+    setBanner("success", `${soldName} 판매 완료! +${fmt(gain)} G (원재료로 새 무기 제작)`);
+    addLog("sell", `+${fmt(gain)}G`, `${soldName} 판매`);
+    showToast(`+${fmt(gain)} G 벌었어요!`);
+    render();
+  });
+
+  [matChipSword, matChipBow, matChipRing].forEach((chip) => {
+    chip.addEventListener("click", () => {
+      if (state.busy) return;
+      buyMaterial(chip.dataset.mat, 1);
+    });
+  });
+
+  buyMatSwordBtn.addEventListener("click", () => buyMaterial("sword", 1));
+  buyMatBowBtn.addEventListener("click", () => buyMaterial("bow", 1));
+  buyMatRingBtn.addEventListener("click", () => buyMaterial("ring", 1));
+
+  let shareCooldown = false;
+  shareBonusBtn.addEventListener("click", async () => {
+    if (shareCooldown) {
+      showToast("잠깐 숨 고르고 다시 공유해 보세요!");
+      return;
+    }
+    const itemName = state.hasItem
+      ? `+${state.level} ${ITEM_NAMES[state.type][state.level]}`
+      : "빈 모루";
+    const shareText = `[대장간 강화소] 현재 ${itemName} · 최고 기록 +${state.best}! (시도 ${state.tries}회 / 파괴 ${state.destroy}회) 나도 전설의 태양검 도전 중!`;
+
+    shareTextOut.textContent = shareText;
+    shareBox.style.display = "block";
+
+    let shared = false;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "대장간 강화소", text: shareText });
+        shared = true;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+
+    const prevCount = loadNum(KEYS.shareCount, 0);
+    saveKey(KEYS.shareCount, prevCount + 1);
+    state.gold += 3000;
+    saveKey(KEYS.gold, state.gold);
+    playSound("coin");
+    spawnSparks("#6ec8ff", 14);
+    addLog("sell", "+3,000G", "기록 공유 보너스");
+    showToast(shared ? "공유 완료! +3,000 G 받았어요" : "공유 문구 준비 완료! +3,000 G 받았어요");
+
+    shareCooldown = true;
+    shareBonusBtn.disabled = true;
+    let left = 20;
+    const origLabel = "📤 내 기록 공유하고 +3,000 G 받기";
+    shareBonusBtn.textContent = `📤 다음 공유 보상까지 ${left}초`;
+    const timer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(timer);
+        shareCooldown = false;
+        shareBonusBtn.disabled = false;
+        shareBonusBtn.textContent = origLabel;
+      } else {
+        shareBonusBtn.textContent = `📤 다음 공유 보상까지 ${left}초`;
+      }
+    }, 1000);
+
+    render();
+  });
+
+  shopToggleBtn.addEventListener("click", () => {
+    shopDrawer.classList.toggle("open");
+  });
+  el("goldBtn").addEventListener("click", () => {
+    shopDrawer.classList.toggle("open");
+  });
+
+  buyProtectBtn.addEventListener("click", () => {
+    if (state.gold < 12000) return;
+    state.gold -= 12000;
+    state.protects += 1;
+    saveKey(KEYS.gold, state.gold);
+    saveKey(KEYS.protects, state.protects);
+    playSound("coin");
+    showToast("파괴 방지권 1장 구매!");
+    render();
+  });
+
+  buyCharmBtn.addEventListener("click", () => {
+    if (state.gold < 6000) return;
+    state.gold -= 6000;
+    state.charms += 1;
+    saveKey(KEYS.gold, state.gold);
+    saveKey(KEYS.charms, state.charms);
+    playSound("coin");
+    showToast("행운의 부적 1장 구매!");
+    render();
+  });
+
+  earnBtn.addEventListener("click", () => {
+    state.gold += 5000;
+    saveKey(KEYS.gold, state.gold);
+    playSound("coin");
+    showToast("대장간 알바 완료! +5,000 G");
+    render();
+  });
+
+  soundBtn.addEventListener("click", () => {
+    state.sound = !state.sound;
+    saveKey(KEYS.sound, state.sound ? "1" : "0");
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
