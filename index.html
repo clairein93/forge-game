@@ -826,6 +826,132 @@
     transform: translateX(-50%) translateY(0);
   }
 
+  /* Reset button & sponsor modal */
+  .reset-row {
+    margin-top: 10px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .btn-reset {
+    background: transparent;
+    border: 1px solid rgba(255, 196, 148, 0.22);
+    color: var(--muted, #bbaea2);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .btn-reset:hover {
+    border-color: rgba(255, 126, 45, 0.55);
+    color: #ffd9a8;
+    background: rgba(255, 126, 45, 0.08);
+  }
+  .reset-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 7, 6, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    place-items: center;
+    padding: 20px;
+    z-index: 900;
+  }
+  .reset-backdrop.open {
+    display: grid;
+  }
+  .reset-modal {
+    width: 100%;
+    max-width: 390px;
+    background: #241e1b;
+    border: 1px solid rgba(255, 196, 148, 0.28);
+    border-radius: 22px;
+    padding: 22px 20px 18px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.58);
+    text-align: center;
+  }
+  .reset-modal h3 {
+    margin: 0 0 6px;
+    font-size: 18px;
+    color: #f7f0e8;
+  }
+  .reset-modal p {
+    margin: 0 0 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #bbaea2;
+  }
+  .ad-slot-box {
+    background: #14100e;
+    border: 1px dashed rgba(255, 196, 148, 0.34);
+    border-radius: 16px;
+    padding: 16px 14px;
+    margin-bottom: 14px;
+  }
+  .ad-slot-label {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #9e8f82;
+    margin-bottom: 8px;
+  }
+  .ad-slot-sponsor {
+    display: block;
+    text-decoration: none;
+    color: #ffd9a8;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .ad-slot-sponsor small {
+    display: block;
+    margin-top: 4px;
+    font-weight: 500;
+    font-size: 12px;
+    color: #bbaea2;
+  }
+  .reset-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .reset-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff993b, #e45c17);
+    transition: width 1s linear;
+  }
+  .reset-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 8px;
+  }
+  .reset-actions button {
+    border-radius: 12px;
+    padding: 12px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid rgba(255, 196, 148, 0.22);
+  }
+  .reset-cancel {
+    background: #1a1512;
+    color: #d7cbc0;
+  }
+  .reset-confirm {
+    background: linear-gradient(180deg, #ff993b 0%, #e45c17 100%);
+    color: #1f1005;
+    border-color: transparent !important;
+  }
+  .reset-confirm:disabled {
+    background: #3a302a;
+    color: #8f8278;
+    cursor: not-allowed;
+  }
+
   /* Footer */
   .site-footer {
     grid-column: 1 / -1;
@@ -1047,6 +1173,9 @@
       <div class="log-list" id="logList">
         <div class="log-empty">아직 강화 기록이 없어요.</div>
       </div>
+      <div class="reset-row">
+        <button class="btn-reset" id="openResetBtn" type="button">🔄 처음부터 리셋</button>
+      </div>
     </section>
   </div>
   <!-- 추후 애드센스 / 카카오 애드핏 / 후원 링크 영역 -->
@@ -1054,6 +1183,26 @@
     <a class="guide-link" href="https://innsh.gumroad.com/l/seoul-2030-local-gen-z-guide/FIRST10" target="_blank" rel="noopener noreferrer">📘 Seoul 2030 Local Guide (FIRST10 40% 할인)</a>
     <div>대장간 강화소 · 무료 웹게임 · Made by Claire In</div>
   </footer>
+</div>
+
+<div class="reset-backdrop" id="resetBackdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+  <div class="reset-modal">
+    <h3 id="resetModalTitle">🔄 대장간 처음부터 리셋</h3>
+    <p>골드(50,000 G), 장비, 원재료, 보조 아이템이 초기화돼요.<br />최고 기록(+강)은 그대로 남아요.</p>
+    <!-- 추후 Google AdSense 보상형 / 카카오 애드핏 코드 삽입 슬롯 -->
+    <div class="ad-slot-box" data-ad-slot="reset-reward">
+      <div class="ad-slot-label">Sponsor · AD Slot</div>
+      <a class="ad-slot-sponsor" href="https://innsh.gumroad.com/l/seoul-2030-local-gen-z-guide/FIRST10" target="_blank" rel="noopener noreferrer">
+        📘 Seoul 2030 Local Guide (40% 할인 · FIRST10)
+        <small>기다리는 동안 현지 감성 서울 가이드 구경해 보세요 →</small>
+      </a>
+    </div>
+    <div class="reset-progress"><div class="reset-progress-bar" id="resetProgressBar"></div></div>
+    <div class="reset-actions">
+      <button class="reset-cancel" id="cancelResetBtn" type="button">취소</button>
+      <button class="reset-confirm" id="confirmResetBtn" type="button" disabled>5초 후 리셋 가능</button>
+    </div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1890,6 +2039,84 @@
   soundBtn.addEventListener("click", () => {
     state.sound = !state.sound;
     saveKey(KEYS.sound, state.sound ? "1" : "0");
+    render();
+  });
+
+  // Reset modal with 5s sponsor/ad slot countdown
+  const openResetBtn = document.getElementById("openResetBtn");
+  const resetBackdrop = document.getElementById("resetBackdrop");
+  const cancelResetBtn = document.getElementById("cancelResetBtn");
+  const confirmResetBtn = document.getElementById("confirmResetBtn");
+  const resetProgressBar = document.getElementById("resetProgressBar");
+  let resetTimer = null;
+
+  function closeResetModal() {
+    if (resetTimer) { clearInterval(resetTimer); resetTimer = null; }
+    resetBackdrop.classList.remove("open");
+    resetProgressBar.style.transition = "none";
+    resetProgressBar.style.width = "0%";
+  }
+
+  openResetBtn.addEventListener("click", () => {
+    if (state.busy) return;
+    closeResetModal();
+    resetBackdrop.classList.add("open");
+    let left = 5;
+    confirmResetBtn.disabled = true;
+    confirmResetBtn.textContent = `${left}초 후 리셋 가능`;
+    resetProgressBar.style.transition = "none";
+    resetProgressBar.style.width = "0%";
+    requestAnimationFrame(() => {
+      resetProgressBar.style.transition = "width 5s linear";
+      resetProgressBar.style.width = "100%";
+    });
+    resetTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(resetTimer);
+        resetTimer = null;
+        confirmResetBtn.disabled = false;
+        confirmResetBtn.textContent = "지금 리셋하기";
+      } else {
+        confirmResetBtn.textContent = `${left}초 후 리셋 가능`;
+      }
+    }, 1000);
+  });
+
+  cancelResetBtn.addEventListener("click", closeResetModal);
+  resetBackdrop.addEventListener("click", (e) => {
+    if (e.target === resetBackdrop) closeResetModal();
+  });
+
+  confirmResetBtn.addEventListener("click", () => {
+    if (confirmResetBtn.disabled) return;
+    state.gold = 50000;
+    state.level = 0;
+    state.protects = 3;
+    state.charms = 2;
+    state.tries = 0;
+    state.success = 0;
+    state.destroy = 0;
+    state.log = [];
+    state.hasItem = true;
+    state.mats = { sword: 2, bow: 2, ring: 2 };
+    state.useProtect = false;
+    state.useCharm = false;
+    saveKey(KEYS.gold, state.gold);
+    saveKey(KEYS.level, state.level);
+    saveKey(KEYS.protects, state.protects);
+    saveKey(KEYS.charms, state.charms);
+    saveKey(KEYS.tries, state.tries);
+    saveKey(KEYS.success, state.success);
+    saveKey(KEYS.destroy, state.destroy);
+    saveKey(KEYS.log, JSON.stringify(state.log));
+    saveKey(KEYS.hasItem, "1");
+    saveKey(MAT_INFO.sword.key, 2);
+    saveKey(MAT_INFO.bow.key, 2);
+    saveKey(MAT_INFO.ring.key, 2);
+    closeResetModal();
+    playSound("coin");
+    showToast("대장간이 처음 상태로 리셋됐어요! (50,000 G)");
     render();
   });
 
