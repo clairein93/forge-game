@@ -7,6 +7,12 @@
 <meta name="description" content="검·활·반지 3종 무기를 +0부터 +20 전설까지 강화해 보세요! 파괴 방지권, 행운 부적, 원재료 재제작, 판매가 상승까지 즐길 수 있는 무료 웹 아이템 강화 게임." />
 <meta name="keywords" content="아이템 강화 게임, 강화 시뮬레이터, 대장간 게임, 무기 강화, 무료 웹게임" />
 <meta name="google-site-verification" content="UU4spLh6Bzb0nzKldvscfdpj134nHronrw-VuivKJo0" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="theme-color" content="#181412" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="대장간 강화소" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="대장간 강화소 - 무료 아이템 강화 게임" />
 <meta property="og:description" content="검·활·반지 +20 전설 도전! 터지면 원재료로 다시 벼리는 손맛 강화 게임." />
@@ -2536,6 +2542,11 @@
 
   render();
 })();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
